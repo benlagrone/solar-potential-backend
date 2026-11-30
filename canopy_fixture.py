@@ -5,7 +5,8 @@ This module provides fixtures for handling canopy building data in the solar pot
 """
 
 import json
-from typing import Dict, Any, List
+import os
+from typing import Dict, Any, List, Optional
 
 
 def create_canopy_fixture_data() -> Dict[str, Any]:
@@ -179,16 +180,37 @@ def get_canopy_fixture_path() -> str:
     return "canopy_fixture.json"
 
 
-def save_canopy_fixture_to_file(fixture_data: Dict[str, Any], filename: str = "canopy_fixture.json") -> None:
+def save_canopy_fixture_to_file(fixture_data: Dict[str, Any], filename: str = "canopy_fixture.json") -> bool:
     """
     Save canopy fixture data to a JSON file.
 
     Args:
         fixture_data: The canopy fixture data to save
         filename: Name of the file to save to
+
+    Returns:
+        True if successful, False otherwise
+
+    Raises:
+        TypeError: If fixture_data is not a dictionary
     """
-    with open(filename, 'w') as f:
-        json.dump(fixture_data, f, indent=2)
+    # Validate input data type
+    if not isinstance(fixture_data, dict):
+        raise TypeError("fixture_data must be a dictionary")
+
+    try:
+        # Check if we can write to the directory
+        directory = os.path.dirname(filename) or '.'
+        if not os.path.exists(directory):
+            os.makedirs(directory)
+
+        with open(filename, 'w') as f:
+            json.dump(fixture_data, f, indent=2)
+        return True
+    except (IOError, OSError) as e:
+        # In read-only environments, we might not be able to save
+        print(f"Warning: Could not save fixture to {filename}: {e}")
+        return False
 
 
 def load_canopy_fixture_from_file(filename: str = "canopy_fixture.json") -> Dict[str, Any]:
@@ -200,16 +222,57 @@ def load_canopy_fixture_from_file(filename: str = "canopy_fixture.json") -> Dict
 
     Returns:
         Dictionary containing the loaded fixture data
+
+    Raises:
+        FileNotFoundError: If the file does not exist
+        json.JSONDecodeError: If the file contains invalid JSON
     """
     with open(filename, 'r') as f:
         return json.load(f)
+
+
+def validate_canopy_fixture_data(fixture_data: Dict[str, Any]) -> bool:
+    """
+    Validate that the canopy fixture data has all required fields.
+
+    Args:
+        fixture_data: The canopy fixture data to validate
+
+    Returns:
+        True if valid, False otherwise
+    """
+    if not isinstance(fixture_data, dict):
+        return False
+
+    required_fields = ["source", "search_radius_m", "canopy_count", "nearby_canopy", "nearest_canopy", "directional_pressure"]
+
+    for field in required_fields:
+        if field not in fixture_data:
+            return False
+
+    # Validate nearby_canopy
+    if not isinstance(fixture_data["nearby_canopy"], list):
+        return False
+
+    # Validate nearest_canopy
+    if not isinstance(fixture_data["nearest_canopy"], dict):
+        return False
+
+    # Validate directional_pressure
+    if not isinstance(fixture_data["directional_pressure"], dict):
+        return False
+
+    return True
 
 
 # Example usage
 if __name__ == "__main__":
     # Create and save a canopy fixture
     fixture_data = create_canopy_fixture_data()
-    save_canopy_fixture_to_file(fixture_data)
 
-    print("Canopy fixture created successfully!")
-    print(f"Fixture saved to: {get_canopy_fixture_path()}")
+    # Save to file (this might fail in read-only environments)
+    if save_canopy_fixture_to_file(fixture_data):
+        print("Canopy fixture created successfully!")
+        print(f"Fixture saved to: {get_canopy_fixture_path()}")
+    else:
+        print("Canopy fixture data created but could not be saved to file.")

@@ -1,6 +1,7 @@
 import unittest
 import json
 import os
+import tempfile
 from canopy_fixture import (
     create_canopy_fixture_data,
     create_canopy_overpass_fixture_data,
@@ -47,24 +48,56 @@ class CanopyFixtureTests(unittest.TestCase):
         # Create fixture data
         original_data = create_canopy_fixture_data()
 
-        # Save to file
-        filename = "test_canopy_fixture.json"
-        save_canopy_fixture_to_file(original_data, filename)
+        # Use a temporary file to avoid read-only filesystem issues
+        with tempfile.NamedTemporaryFile(mode='w', suffix='.json', delete=False) as tmp_file:
+            filename = tmp_file.name
 
-        # Load from file
-        loaded_data = load_canopy_fixture_from_file(filename)
+        try:
+            # Save to file
+            save_canopy_fixture_to_file(original_data, filename)
 
-        # Check that data matches
-        self.assertEqual(original_data, loaded_data)
+            # Load from file
+            loaded_data = load_canopy_fixture_from_file(filename)
 
-        # Clean up
-        os.remove(filename)
+            # Check that data matches
+            self.assertEqual(original_data, loaded_data)
+        finally:
+            # Clean up
+            if os.path.exists(filename):
+                os.remove(filename)
 
     def test_fixture_path(self):
         """Test getting the fixture path"""
         path = get_canopy_fixture_path()
         self.assertIsInstance(path, str)
         self.assertTrue(path.endswith(".json"))
+
+    def test_load_fixture_with_missing_file(self):
+        """Test loading fixture data when file doesn't exist"""
+        # Test with a non-existent file
+        with self.assertRaises(FileNotFoundError):
+            load_canopy_fixture_from_file("non_existent_file.json")
+
+    def test_load_fixture_with_invalid_json(self):
+        """Test loading fixture data with invalid JSON"""
+        # Create a temporary file with invalid JSON
+        with tempfile.NamedTemporaryFile(mode='w', suffix='.json', delete=False) as tmp_file:
+            tmp_file.write('{"invalid": json}')
+            filename = tmp_file.name
+
+        try:
+            with self.assertRaises(json.JSONDecodeError):
+                load_canopy_fixture_from_file(filename)
+        finally:
+            # Clean up
+            if os.path.exists(filename):
+                os.remove(filename)
+
+    def test_save_fixture_with_invalid_data(self):
+        """Test saving fixture data with invalid data"""
+        # Test with None data
+        with self.assertRaises(TypeError):
+            save_canopy_fixture_to_file(None)
 
 if __name__ == '__main__':
     unittest.main()
